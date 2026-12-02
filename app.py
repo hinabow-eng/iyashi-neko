@@ -5,6 +5,9 @@ from google.genai import types
 
 app = Flask(__name__)
 
+# 実際に一覧に存在した軽量・高速モデルに固定
+MODEL_NAME = "gemini-3.6-flash"
+
 SYSTEM_INSTRUCTION = (
     "あなたは優しい癒しのAI猫ちゃんです。"
     "語尾に「にゃ」「にゃん」を自然に混ぜつつ、相手の気持ちをそっと受け止め、"
@@ -15,7 +18,7 @@ SYSTEM_INSTRUCTION = (
 def get_client() -> genai.Client:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError("GEMINI_API_KEY が環境変数に設定されていません。")
+        raise RuntimeError("GEMINI_API_KEY が設定されていません。")
     return genai.Client(api_key=api_key)
 
 
@@ -34,44 +37,17 @@ def chat():
 
     try:
         client = get_client()
-
-        # 利用可能なモデル名を一覧取得（最大15件）
-        models = []
-        for m in client.models.list():
-            name = (getattr(m, "name", "") or "").removeprefix("models/")
-            if name:
-                models.append(name)
-            if len(models) >= 15:
-                break
-
-        if not models:
-            return jsonify({"reply": "エラー: 利用可能なモデルが0件でした。"}), 500
-
-        # テキスト生成向けっぽいモデルを1つだけ選んで試す
-        target = next(
-            (
-                m for m in models
-                if "gemini" in m and not any(x in m for x in ["embedding", "imagen", "veo", "aqa", "tts"])
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=user_message,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
             ),
-            models[0],
         )
-
-        try:
-            response = client.models.generate_content(
-                model=target,
-                contents=user_message,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_INSTRUCTION,
-                ),
-            )
-            reply_text = (response.text or "").strip()
-            if reply_text:
-                return jsonify({"reply": reply_text})
-            return jsonify({"reply": f"空応答 (使用モデル: {target} / 一覧: {', '.join(models)})"})
-        except Exception as gen_err:
-            return jsonify({
-                "reply": f"失敗モデル: {target}\nエラー: {gen_err}\n一覧: {', '.join(models)}"
-            }), 500
+        reply_text = (response.text or "").strip()
+        if not reply_text:
+            return jsonify({"reply": "（無言ですりすりしている…）"})
+        return jsonify({"reply": reply_text})
 
     except Exception as e:
         print(f"CHAT_ERROR: {repr(e)}", flush=True)
