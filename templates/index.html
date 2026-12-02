@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI猫ちゃんとひといき</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #fdf6ec;
+      color: #4a3f35;
+      display: flex;
+      justify-content: center;
+      padding: 24px;
+      margin: 0;
+    }
+    .box {
+      width: 100%;
+      max-width: 520px;
+      background: #fffdf9;
+      border: 2px solid #f0dfc8;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
+    }
+    h1 {
+      font-size: 1.2rem;
+      margin: 0 0 12px;
+      text-align: center;
+    }
+    #log {
+      height: 320px;
+      overflow-y: auto;
+      padding: 12px;
+      background: #faf3e8;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .msg {
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+    .cat {
+      font-weight: bold;
+      color: #b86b28;
+    }
+    .user {
+      font-weight: bold;
+      color: #3b6e8c;
+    }
+    form {
+      display: flex;
+      gap: 8px;
+    }
+    input {
+      flex: 1;
+      padding: 10px 12px;
+      border: 1px solid #d8c3a5;
+      border-radius: 10px;
+      font-size: 1rem;
+    }
+    button {
+      padding: 10px 16px;
+      background: #e59a52;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>🐾 AI猫ちゃんとひといき</h1>
+    <div id="log">
+      <div class="msg"><span class="cat">猫ちゃん：</span>にゃあ。今日も一日おつかれさまにゃん。何かあった？</div>
+    </div>
+    <form id="form">
+      <input id="input" type="text" placeholder="猫ちゃんに話しかける..." autocomplete="off" />
+      <button type="submit">送信</button>
+    </form>
+  </div>
+
+  <script>
+    const form = document.getElementById("form");
+    const input = document.getElementById("input");
+    const log = document.getElementById("log");
+
+    function appendMsg(roleClass, who, text) {
+      const div = document.createElement("div");
+      div.className = "msg";
+      div.innerHTML = `<span class="${roleClass}">${who}：</span>${text}`;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+
+      appendMsg("user", "あなた", text);
+      input.value = "";
+
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text })
+      });
+      const data = await res.json();
+      appendMsg("cat", "猫ちゃん", data.reply);
+    });
+  </script>
+</body>
+</html>
