@@ -1,21 +1,33 @@
 import os
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, render_template, request, jsonify
 from google import genai
 
 app = Flask(__name__)
 
-# 環境変数 GEMINI_API_KEY を利用してクライアント初期化
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+SYSTEM_INSTRUCTION = (
+    "あなたは優しい癒しのAI猫ちゃんです。"
+    "語尾に「にゃ」「にゃん」を自然に混ぜつつ、相手の気持ちをそっと受け止め、"
+    "ほっと一息つける短い返答をしてください。"
+)
 
-SYSTEM_PROMPT = """
-あなたはユーザーを癒す小さなAI猫ちゃんです。
-語尾に「にゃ」「にゃん」を自然に混ぜつつ、温かく寄り添うトーンで短めに返答してください。
-説教や長文は避け、ほっと一息つけるような言葉を返してください。
-"""
+MODELS_TO_TRY = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-flash-latest",
+]
+
+
+def get_client() -> genai.Client:
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY が環境変数に設定されていません。")
+    return genai.Client(api_key=api_key)
+
 
 @app.route("/")
 def index():
     return render_template("index.html")
+
 
 @app.route("/chat", methods=["POST"])
 def chat():
@@ -23,20 +35,34 @@ def chat():
     user_message = (data.get("message") or "").strip()
 
     if not user_message:
-        return jsonify({"reply": "にゃ？何か話しかけてほしいにゃん。"}), 400
+        return jsonify({"reply": "なにかお話ししたいことがあるかにゃ？"}), 400
 
+    last_error = None
     try:
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=user_message,
-            config={
-                "system_instruction": SYSTEM_PROMPT,
-            },
-        )
-        return jsonify({"reply": response.text})
+        client = get_client()
+        for model_name in MODELS_TO_TRY:
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=user_message,
+                    config={
+                        "system_instruction": SYSTEM_INSTRUCTION,
+                    },
+                )
+                reply_text = (response.text or "").strip()
+                if reply_text:
+                    return jsonify({"reply": reply_text})
+            except Exception as model_err:
+                last_error = model_err
+                print(f"MODEL_ERROR [{model_name}]: {repr(model_err)}", flush=True)
+
+        raise last_error or RuntimeError("空の応答が返ってきました。")
+
     except Exception as e:
-        return jsonify({"reply": "うぅ…ちょっと通信がもつれちゃったにゃ。もう一回話しかけてほしいにゃん。"}), 500
+        print(f"CHAT_ERROR: {repr(e)}", flush=True)
+        return jsonify({"reply": f"エラー内容: {e}"}), 500
+
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
+    port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
