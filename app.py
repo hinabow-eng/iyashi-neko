@@ -11,45 +11,12 @@ SYSTEM_INSTRUCTION = (
     "ほっと一息つける短い返答をしてください。"
 )
 
-PREFERRED_MODELS = [
-    "gemini-4-hydrogen",
-    "gemini-4-neon",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-]
-
 
 def get_client() -> genai.Client:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY が環境変数に設定されていません。")
     return genai.Client(api_key=api_key)
-
-
-def get_candidate_models(client: genai.Client) -> list[str]:
-    available = []
-    try:
-        for m in client.models.list():
-            name = getattr(m, "name", "") or ""
-            short_name = name.removeprefix("models/")
-            actions = getattr(m, "supported_actions", None) or []
-            if not actions or "generateContent" in actions:
-                if short_name and short_name not in available:
-                    available.append(short_name)
-    except Exception as list_err:
-        print(f"LIST_MODELS_ERROR: {repr(list_err)}", flush=True)
-
-    ordered = []
-    for pref in PREFERRED_MODELS:
-        if pref in available and pref not in ordered:
-            ordered.append(pref)
-    for m in available:
-        if "gemini" in m and m not in ordered:
-            ordered.append(m)
-    for pref in PREFERRED_MODELS:
-        if pref not in ordered:
-            ordered.append(pref)
-    return ordered
 
 
 @app.route("/")
@@ -65,29 +32,46 @@ def chat():
     if not user_message:
         return jsonify({"reply": "なにかお話ししたいことがあるかにゃ？"}), 400
 
-    last_error = None
     try:
         client = get_client()
-        candidates = get_candidate_models(client)
-        print(f"CANDIDATE_MODELS: {candidates[:8]}", flush=True)
 
-        for model_name in candidates:
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=user_message,
-                    config=types.GenerateContentConfig(
-                        system_instruction=SYSTEM_INSTRUCTION,
-                    ),
-                )
-                reply_text = (response.text or "").strip()
-                if reply_text:
-                    return jsonify({"reply": reply_text})
-            except Exception as model_err:
-                last_error = model_err
-                print(f"MODEL_ERROR [{model_name}]: {repr(model_err)}", flush=True)
+        # 利用可能なモデル名を一覧取得（最大15件）
+        models = []
+        for m in client.models.list():
+            name = (getattr(m, "name", "") or "").removeprefix("models/")
+            if name:
+                models.append(name)
+            if len(models) >= 15:
+                break
 
-        raise last_error or RuntimeError("空の応答が返ってきました。")
+        if not models:
+            return jsonify({"reply": "エラー: 利用可能なモデルが0件でした。"}), 500
+
+        # テキスト生成向けっぽいモデルを1つだけ選んで試す
+        target = next(
+            (
+                m for m in models
+                if "gemini" in m and not any(x in m for x in ["embedding", "imagen", "veo", "aqa", "tts"])
+            ),
+            models[0],
+        )
+
+        try:
+            response = client.models.generate_content(
+                model=target,
+                contents=user_message,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_INSTRUCTION,
+                ),
+            )
+            reply_text = (response.text or "").strip()
+            if reply_text:
+                return jsonify({"reply": reply_text})
+            return jsonify({"reply": f"空応答 (使用モデル: {target} / 一覧: {', '.join(models)})"})
+        except Exception as gen_err:
+            return jsonify({
+                "reply": f"失敗モデル: {target}\nエラー: {gen_err}\n一覧: {', '.join(models)}"
+            }), 500
 
     except Exception as e:
         print(f"CHAT_ERROR: {repr(e)}", flush=True)
