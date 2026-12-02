@@ -1,6 +1,7 @@
 import os
 from flask import Flask, render_template, request, jsonify
 from google import genai
+from google.genai import types
 
 app = Flask(__name__)
 
@@ -10,10 +11,11 @@ SYSTEM_INSTRUCTION = (
     "ほっと一息つける短い返答をしてください。"
 )
 
-MODELS_TO_TRY = [
+PREFERRED_MODELS = [
+    "gemini-4-hydrogen",
+    "gemini-4-neon",
     "gemini-2.5-flash",
     "gemini-2.0-flash",
-    "gemini-flash-latest",
 ]
 
 
@@ -22,6 +24,32 @@ def get_client() -> genai.Client:
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY が環境変数に設定されていません。")
     return genai.Client(api_key=api_key)
+
+
+def get_candidate_models(client: genai.Client) -> list[str]:
+    available = []
+    try:
+        for m in client.models.list():
+            name = getattr(m, "name", "") or ""
+            short_name = name.removeprefix("models/")
+            actions = getattr(m, "supported_actions", None) or []
+            if not actions or "generateContent" in actions:
+                if short_name and short_name not in available:
+                    available.append(short_name)
+    except Exception as list_err:
+        print(f"LIST_MODELS_ERROR: {repr(list_err)}", flush=True)
+
+    ordered = []
+    for pref in PREFERRED_MODELS:
+        if pref in available and pref not in ordered:
+            ordered.append(pref)
+    for m in available:
+        if "gemini" in m and m not in ordered:
+            ordered.append(m)
+    for pref in PREFERRED_MODELS:
+        if pref not in ordered:
+            ordered.append(pref)
+    return ordered
 
 
 @app.route("/")
@@ -40,14 +68,17 @@ def chat():
     last_error = None
     try:
         client = get_client()
-        for model_name in MODELS_TO_TRY:
+        candidates = get_candidate_models(client)
+        print(f"CANDIDATE_MODELS: {candidates[:8]}", flush=True)
+
+        for model_name in candidates:
             try:
                 response = client.models.generate_content(
                     model=model_name,
                     contents=user_message,
-                    config={
-                        "system_instruction": SYSTEM_INSTRUCTION,
-                    },
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_INSTRUCTION,
+                    ),
                 )
                 reply_text = (response.text or "").strip()
                 if reply_text:
