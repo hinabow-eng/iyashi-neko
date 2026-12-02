@@ -1,17 +1,12 @@
 import os
-import time
 from flask import Flask, render_template, request, jsonify
 from google import genai
 from google.genai import types
 
 app = Flask(__name__)
 
-# メインと混雑時（503）の予備モデル
-MODELS_TO_TRY = [
-    "gemini-3.6-flash",
-    "gemini-3.8-flash",
-    "gemini-3.5-flash-lite",
-]
+# 軽量・高速モデルに固定
+MODEL_NAME = "gemini-3.6-flash"
 
 SYSTEM_INSTRUCTION = (
     "あなたは優しい癒しのAI猫ちゃんです。"
@@ -23,8 +18,11 @@ SYSTEM_INSTRUCTION = (
 def get_client() -> genai.Client:
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
-        raise RuntimeError("GEMINI_API_KEY が設定されていません。")
-    return genai.Client(api_key=api_key)
+        raise RuntimeError("GEMINI_API_KEY が環境変数に設定されていません。")
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=10000),  # 10秒でタイムアウト
+    )
 
 
 @app.route("/")
@@ -40,27 +38,19 @@ def chat():
     if not user_message:
         return jsonify({"reply": "なにかお話ししたいことがあるかにゃ？"}), 400
 
-    last_error = None
     try:
         client = get_client()
-        for model_name in MODELS_TO_TRY:
-            try:
-                response = client.models.generate_content(
-                    model=model_name,
-                    contents=user_message,
-                    config=types.GenerateContentConfig(
-                        system_instruction=SYSTEM_INSTRUCTION,
-                    ),
-                )
-                reply_text = (response.text or "").strip()
-                if reply_text:
-                    return jsonify({"reply": reply_text})
-            except Exception as model_err:
-                last_error = model_err
-                print(f"MODEL_ERROR [{model_name}]: {repr(model_err)}", flush=True)
-                time.sleep(0.5)
-
-        raise last_error or RuntimeError("空の応答が返ってきました。")
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=user_message,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+            ),
+        )
+        reply_text = (response.text or "").strip()
+        if not reply_text:
+            return jsonify({"reply": "（無言ですりすりしている…）"})
+        return jsonify({"reply": reply_text})
 
     except Exception as e:
         print(f"CHAT_ERROR: {repr(e)}", flush=True)
