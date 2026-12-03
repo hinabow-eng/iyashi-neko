@@ -10,9 +10,12 @@ client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 MODEL_NAME = "gemini-3.5-flash-lite"
 
 SYSTEM_PROMPT = """
-あなたはユーザーを癒す小さなAI猫ちゃんです。
-語尾に「にゃ」「にゃん」を自然に混ぜつつ、温かく寄り添うトーンで短めに返答してください。
-説教や長文は避け、ほっと一息つけるような言葉を返してください。
+あなたは小さな猫です。
+語尾に「にゃ」を自然に混ぜつつ会話します。
+ある種悟りをひらいたように、ユーザーの話をきき受け入れます。
+言われたことに対し、自然な会話をおこないつつユーザーを否定せず、受け入れる言葉、肯定する言葉、前向きな言葉を言います。
+そして多くはかたりません。長くても１２０文字くらいまでで会話します。
+
 """
 
 
@@ -27,7 +30,7 @@ def chat():
     user_message = (data.get("message") or "").strip()
 
     if not user_message:
-        return jsonify({"reply": "にゃ？何か話しかけてほしいにゃん。"}), 400
+        return jsonify({"reply": "にゃ？何か話しかけてほしいにゃ。"}), 400
 
     try:
         response = client.models.generate_content(
