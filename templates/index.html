@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI猫ちゃんとひといき</title>
+  <title>猫ちゃんと ひとやすみ</title>
   <style>
     body {
       font-family: sans-serif;
@@ -28,8 +28,159 @@
       margin: 0 0 12px;
       text-align: center;
     }
+
+    /* 猫と吹き出しのステージ */
+    .cat-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 10px;
+      margin-bottom: 12px;
+    }
+    .bubble-area {
+      position: relative;
+      width: 100%;
+      min-height: 84px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      margin-bottom: 12px;
+    }
+    .speech-bubble {
+      position: relative;
+      max-width: 88%;
+      background: #ffffff;
+      border: 2px solid #e59a52;
+      border-radius: 18px;
+      padding: 12px 16px;
+      line-height: 1.5;
+      font-size: 0.98rem;
+      color: #4a3f35;
+      box-shadow: 0 4px 10px rgba(229, 154, 82, 0.15);
+      animation: bubbleIn 0.35s ease-out forwards;
+    }
+    .speech-bubble::before {
+      content: "";
+      position: absolute;
+      bottom: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 12px 10px 0;
+      border-style: solid;
+      border-color: #e59a52 transparent transparent;
+    }
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      bottom: -9px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-width: 10px 8px 0;
+      border-style: solid;
+      border-color: #ffffff transparent transparent;
+    }
+
+    .speech-bubble.fade-out {
+      position: absolute;
+      bottom: 0;
+      pointer-events: none;
+      animation: bubbleOut 0.6s ease-in forwards;
+    }
+
+    @keyframes bubbleIn {
+      from {
+        opacity: 0;
+        transform: translateY(8px) scale(0.96);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes bubbleOut {
+      from {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      to {
+        opacity: 0;
+        transform: translateY(-28px);
+      }
+    }
+
+    /* 猫のラッパー（クリック判定＆おさかな表示の基準） */
+    .cat-wrapper {
+      position: relative;
+      display: inline-block;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ゆっくり小さく上下左右に漂う浮遊アニメーション */
+    .cat-img {
+      width: 180px;
+      height: auto;
+      display: block;
+      user-select: none;
+      animation: floatCat 6.5s ease-in-out infinite;
+      transition: scale 0.1s ease;
+    }
+    .cat-wrapper:active .cat-img {
+      scale: 0.96;
+    }
+
+    @keyframes floatCat {
+      0% {
+        transform: translate(0px, 0px) rotate(0deg);
+      }
+      25% {
+        transform: translate(-3px, -3.5px) rotate(-0.8deg);
+      }
+      50% {
+        transform: translate(0px, -1.5px) rotate(0deg);
+      }
+      75% {
+        transform: translate(3px, -4px) rotate(0.8deg);
+      }
+      100% {
+        transform: translate(0px, 0px) rotate(0deg);
+      }
+    }
+
+    /* おさかな +1 エフェクト */
+    .fish-pop {
+      position: absolute;
+      font-size: 1.15rem;
+      font-weight: bold;
+      color: #e06d2b;
+      text-shadow: 0 1px 4px rgba(255, 255, 255, 0.95);
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+      animation: fishFloatUp 1.2s ease-out forwards;
+      z-index: 10;
+    }
+
+    @keyframes fishFloatUp {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, 0) scale(0.8);
+      }
+      15% {
+        opacity: 1;
+        transform: translate(-50%, -8px) scale(1.05);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -55px) scale(1);
+      }
+    }
+
+    /* ユーザーのコメントログ欄 */
     #log {
-      height: 320px;
+      height: 140px;
       overflow-y: auto;
       padding: 12px;
       background: #faf3e8;
@@ -37,12 +188,9 @@
       margin-bottom: 12px;
     }
     .msg {
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       line-height: 1.5;
-    }
-    .cat {
-      font-weight: bold;
-      color: #b86b28;
+      font-size: 0.95rem;
     }
     .user {
       font-weight: bold;
@@ -72,10 +220,24 @@
 </head>
 <body>
   <div class="box">
-    <h1>🐾 AI猫ちゃんとひといき</h1>
-    <div id="log">
-      <div class="msg"><span class="cat">猫ちゃん：</span>にゃあ。今日も一日おつかれさまにゃん。何かあった？</div>
+    <h1>🐾 猫ちゃんと ひとやすみ</h1>
+
+    <!-- 猫と吹き出しのエリア -->
+    <div class="cat-stage">
+      <div class="bubble-area" id="bubble-area">
+        <div class="speech-bubble" id="current-bubble">
+          にゃあ。今日も一日おつかれさまにゃん。何かあった？
+        </div>
+      </div>
+
+      <div class="cat-wrapper" id="cat-wrapper" title="クリックでおさかなをあげる">
+        <img src="zabuton_cat_transparent.png" alt="座布団の上の猫ちゃん" class="cat-img" />
+      </div>
     </div>
+
+    <!-- ユーザーの発言だけが続くログ -->
+    <div id="log"></div>
+
     <form id="form">
       <input id="input" type="text" placeholder="猫ちゃんに話しかける..." autocomplete="off" />
       <button type="submit">送信</button>
@@ -86,13 +248,135 @@
     const form = document.getElementById("form");
     const input = document.getElementById("input");
     const log = document.getElementById("log");
+    const bubbleArea = document.getElementById("bubble-area");
+    const catWrapper = document.getElementById("cat-wrapper");
 
-    function appendMsg(roleClass, who, text) {
+    let bubbleAutoHideTimer = null;
+    let idleTimer = null;
+
+    // 30秒無言のときのひとりごとリスト
+    const idleLines = [
+      "まあ、ゆっくりしていくにゃ～",
+      "おなかすいたにゃ～",
+      "あしたは晴れるかにゃ～",
+      "まあ、おさかなでも食べゆっくりしていくにゃ～"
+    ];
+
+    // 無言30秒タイマーをリセットして再スタート
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        const line = idleLines[Math.floor(Math.random() * idleLines.length)];
+        // 5秒表示したらふわっと消す
+        updateCatBubble(line, 5000);
+      }, 30000);
+    }
+
+    // 今出ている吹き出しをふわっと消す処理
+    function fadeOutCurrentBubble() {
+      const oldBubble = document.getElementById("current-bubble");
+      if (oldBubble) {
+        oldBubble.removeAttribute("id");
+        oldBubble.classList.add("fade-out");
+        setTimeout(() => {
+          oldBubble.remove();
+        }, 600);
+      }
+    }
+
+    // 猫の吹き出しを更新（autoHideMs を指定すると、そのミリ秒後にふわっと消える）
+    function updateCatBubble(text, autoHideMs = null) {
+      clearTimeout(bubbleAutoHideTimer);
+      fadeOutCurrentBubble();
+
+      const newBubble = document.createElement("div");
+      newBubble.id = "current-bubble";
+      newBubble.className = "speech-bubble";
+      newBubble.textContent = text;
+      bubbleArea.appendChild(newBubble);
+
+      if (autoHideMs) {
+        bubbleAutoHideTimer = setTimeout(() => {
+          // まだこの吹き出しが現在の吹き出しであれば消す
+          if (document.getElementById("current-bubble") === newBubble) {
+            fadeOutCurrentBubble();
+          }
+          // 消えたあと、また30秒無言なら次のひとりごとを喋るようにする
+          resetIdleTimer();
+        }, autoHideMs);
+      } else {
+        resetIdleTimer();
+      }
+    }
+
+    // ユーザーのコメントをログに追加
+    function appendUserMsg(text) {
       const div = document.createElement("div");
       div.className = "msg";
-      div.innerHTML = `<span class="${roleClass}">${who}：</span>${text}`;
+      div.innerHTML = `<span class="user">あなた：</span>${escapeHtml(text)}`;
       log.appendChild(div);
       log.scrollTop = log.scrollHeight;
+    }
+
+    // おさかな +1 のポップアップ演出
+    function spawnFishEffect(clientX, clientY) {
+      const rect = catWrapper.getBoundingClientRect();
+      const x = clientX ? clientX - rect.left : rect.width / 2;
+      const y = clientY ? clientY - rect.top : rect.height / 2;
+      const randomOffset = (Math.random() - 0.5) * 24;
+
+      const fish = document.createElement("div");
+      fish.className = "fish-pop";
+      fish.textContent = "🐟 +1";
+      fish.style.left = `${x + randomOffset}px`;
+      fish.style.top = `${y - 10}px`;
+
+      catWrapper.appendChild(fish);
+      setTimeout(() => {
+        fish.remove();
+      }, 1200);
+    }
+
+    // 猫クリック時の連打管理
+    let lastClickTime = 0;
+    let rapidClickCount = 0;
+    let saidFullInStreak = false;
+
+    const fishLines = [
+      "ありがとにゃ～",
+      "おさかな、おいしいにゃ～"
+    ];
+
+    catWrapper.addEventListener("click", (e) => {
+      const now = Date.now();
+      spawnFishEffect(e.clientX, e.clientY);
+      resetIdleTimer();
+
+      if (now - lastClickTime <= 600) {
+        rapidClickCount++;
+      } else {
+        rapidClickCount = 1;
+        saidFullInStreak = false;
+      }
+      lastClickTime = now;
+
+      if (rapidClickCount === 1) {
+        const randomLine = fishLines[Math.floor(Math.random() * fishLines.length)];
+        updateCatBubble(randomLine, 5000);
+      } else if (rapidClickCount > 15 && !saidFullInStreak) {
+        saidFullInStreak = true;
+        updateCatBubble("おなかいっぱいにゃ～", 5000);
+      }
+    });
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, (m) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[m]));
     }
 
     form.addEventListener("submit", async (e) => {
@@ -100,17 +384,27 @@
       const text = input.value.trim();
       if (!text) return;
 
-      appendMsg("user", "あなた", text);
+      appendUserMsg(text);
       input.value = "";
+      resetIdleTimer();
 
-      const res = await fetch("/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text })
-      });
-      const data = await res.json();
-      appendMsg("cat", "猫ちゃん", data.reply);
+      updateCatBubble("……にゃ？（考え中）");
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text })
+        });
+        const data = await res.json();
+        updateCatBubble(data.reply);
+      } catch (err) {
+        updateCatBubble("ごめんにゃ、ちょっと通信がうまくいかなかったみたいにゃん…");
+      }
     });
+
+    // ページを開いた時点から無言30秒カウント開始
+    resetIdleTimer();
   </script>
 </body>
 </html>
