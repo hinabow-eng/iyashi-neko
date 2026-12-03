@@ -231,7 +231,7 @@
       </div>
 
       <div class="cat-wrapper" id="cat-wrapper" title="クリックでおさかなをあげる">
-        <img src="zabuton_cat_transparent.png" alt="座布団の上の猫ちゃん" class="cat-img" />
+        <img src="/static/zabuton_cat_transparent.png" alt="座布団の上の猫ちゃん" class="cat-img" />
       </div>
     </div>
 
@@ -297,11 +297,9 @@
 
       if (autoHideMs) {
         bubbleAutoHideTimer = setTimeout(() => {
-          // まだこの吹き出しが現在の吹き出しであれば消す
           if (document.getElementById("current-bubble") === newBubble) {
             fadeOutCurrentBubble();
           }
-          // 消えたあと、また30秒無言なら次のひとりごとを喋るようにする
           resetIdleTimer();
         }, autoHideMs);
       } else {
