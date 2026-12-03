@@ -35,7 +35,7 @@ def chat():
         )
         return jsonify({"reply": response.text})
     except Exception as e:
-        return jsonify({"reply": "うぅ…ちょっと通信がもつれちゃったにゃ。もう一回話しかけてほしいにゃん。"}), 500
+        return jsonify({"reply": "うぅ…ちょっと通信がもつれちゃったにゃ。もう一回話しかけてほしいにゃん。"})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
